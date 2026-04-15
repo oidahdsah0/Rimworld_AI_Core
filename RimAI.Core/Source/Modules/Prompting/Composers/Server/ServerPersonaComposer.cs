@@ -11,19 +11,30 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
     internal sealed class ServerPersonaComposer : IPromptComposer
     {
         private readonly PromptScope _scope;
-        public ServerPersonaComposer(PromptScope scope) { _scope = scope; }
+        private readonly RimAI.Core.Source.Infrastructure.Localization.ILocalizationService _loc;
+        private readonly RimAI.Core.Source.Modules.Server.IServerService _serverSvc;
+        private readonly RimAI.Core.Source.Modules.Server.IServerPromptPresetManager _presetMgr;
+
+        public ServerPersonaComposer(
+            PromptScope scope,
+            RimAI.Core.Source.Infrastructure.Localization.ILocalizationService loc,
+            RimAI.Core.Source.Modules.Server.IServerService serverSvc,
+            RimAI.Core.Source.Modules.Server.IServerPromptPresetManager presetMgr)
+        {
+            _scope = scope;
+            _loc = loc;
+            _serverSvc = serverSvc;
+            _presetMgr = presetMgr;
+        }
         public PromptScope Scope => _scope;
         public int Order => 20;
         public string Id => "server_persona";
 
-        public Task<ComposerOutput> ComposeAsync(PromptBuildContext ctx, CancellationToken ct)
+        public async Task<ComposerOutput> ComposeAsync(PromptBuildContext ctx, CancellationToken ct)
         {
             var lines = new List<string>();
             try
             {
-                var loc = RimAICoreMod.Container.Resolve<RimAI.Core.Source.Infrastructure.Localization.ILocalizationService>();
-                var serverSvc = RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.Server.IServerService>();
-                var presetMgr = RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.Server.IServerPromptPresetManager>();
                 var locale = ctx?.Locale ?? "en";
 
                 // 猜测 entityId
@@ -39,13 +50,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
                     }
                 }
                 catch { }
-                if (string.IsNullOrWhiteSpace(entityId)) return Task.FromResult(new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() });
+                if (string.IsNullOrWhiteSpace(entityId)) return new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() };
 
-                var rec = serverSvc?.Get(entityId);
-                if (rec == null) return Task.FromResult(new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() });
-                var preset = presetMgr.GetAsync(locale).GetAwaiter().GetResult();
+                var rec = _serverSvc?.Get(entityId);
+                if (rec == null) return new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() };
+                var preset = await _presetMgr.GetAsync(locale).ConfigureAwait(false);
 
-                var title = loc?.Get(locale, "ui.server.persona.title", "[Server Persona]") ?? "[Server Persona]";
+                var title = _loc?.Get(locale, "ui.server.persona.title", "[Server Persona]") ?? "[Server Persona]";
                 string personaText = null;
                 if (!string.IsNullOrWhiteSpace(rec.BaseServerPersonaOverride)) personaText = rec.BaseServerPersonaOverride;
                 else if (!string.IsNullOrWhiteSpace(rec.BaseServerPersonaPresetKey))
@@ -62,7 +73,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
                 }
             }
             catch { }
-            return Task.FromResult(new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() });
+            return new ComposerOutput { SystemLines = lines, ContextBlocks = Array.Empty<ContextBlock>() };
         }
     }
 }

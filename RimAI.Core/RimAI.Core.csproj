@@ -54,7 +54,7 @@
   <!-- 
     Post-Build Event: A robust, explicit process to deploy the mod.
   -->
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(RimWorldDir)' != ''">
     <PropertyGroup>
       <!-- Cross-platform RimWorld directory detection -->
             <!-- Windows (Steam) -->
@@ -132,6 +132,10 @@
     <Copy SourceFiles="@(LocaleFiles)" DestinationFolder="$(ModDir)\\Config\\RimAI\\Localization\\Locales\\" SkipUnchangedFiles="true" />
 
     <Message Text="RimAI Core successfully deployed!" Importance="high" />
+  </Target>
+
+  <Target Name="PostBuildSkipped" AfterTargets="PostBuildEvent" Condition="'$(RimWorldDir)' == ''">
+    <Warning Text="RimWorld install path was not detected. Skipping RimAI Core post-build deployment. Set RIMWORLD_DIR to enable deployment." />
   </Target>
 
 </Project>

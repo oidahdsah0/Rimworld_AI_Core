@@ -8,6 +8,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class ColonyStatusComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public ColonyStatusComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 40; // after skills/traits
 		public string Id => "colony_status";
@@ -17,8 +24,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var lines = new System.Collections.Generic.List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var snap = await world.GetColonySnapshotAsync(ctx?.Request?.PawnLoadId, ct).ConfigureAwait(false);
+				var snap = await _world.GetColonySnapshotAsync(ctx?.Request?.PawnLoadId, ct).ConfigureAwait(false);
 				if (snap != null)
 				{
 					var title = ctx?.L?.Invoke("prompt.section.colony", "[Colony]") ?? "[Colony]";

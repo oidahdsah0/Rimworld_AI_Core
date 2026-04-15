@@ -7,6 +7,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class NeedsComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public NeedsComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 83;
 		public string Id => "needs";
@@ -16,8 +23,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var lines = new System.Collections.Generic.List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var n = await world.GetNeedsAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
+				var n = await _world.GetNeedsAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
 				if (n != null)
 				{
 					var title = ctx?.L?.Invoke("prompt.section.needs", "[Needs]") ?? "[Needs]";

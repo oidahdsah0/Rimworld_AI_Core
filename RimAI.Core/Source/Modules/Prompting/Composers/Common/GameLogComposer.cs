@@ -11,10 +11,12 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Common
 	{
 		private readonly PromptScope _scope;
 		private readonly int _count;
-		public GameLogComposer(PromptScope scope, int count)
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+		public GameLogComposer(PromptScope scope, int count, RimAI.Core.Source.Modules.World.IWorldDataService world)
 		{
 			_scope = scope;
 			_count = count;
+			_world = world;
 		}
 
 		public PromptScope Scope => _scope;
@@ -25,8 +27,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Common
 		{
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var logs = await world.GetRecentGameLogsAsync(_count, ct).ConfigureAwait(false);
+				var logs = await _world.GetRecentGameLogsAsync(_count, ct).ConfigureAwait(false);
 				if (logs == null || logs.Count == 0) return new ComposerOutput { SystemLines = System.Array.Empty<string>(), ContextBlocks = System.Array.Empty<ContextBlock>() };
 				var title = ctx?.L?.Invoke("prompt.section.activities", "[活动]") ?? "[活动]";
 				var items = new System.Collections.Generic.List<string>();

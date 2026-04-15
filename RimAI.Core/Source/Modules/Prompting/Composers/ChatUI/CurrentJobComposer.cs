@@ -7,6 +7,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class CurrentJobComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public CurrentJobComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 90; // 移入 Activities 区域（靠后）
 		public string Id => "current_job";
@@ -16,8 +23,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var blocks = new List<ContextBlock>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var job = await world.GetCurrentJobLabelAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
+				var job = await _world.GetCurrentJobLabelAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
 				if (!string.IsNullOrWhiteSpace(job))
 				{
 					var title = ctx?.L?.Invoke("prompt.section.current_job", "[Current Job]") ?? "[Current Job]";

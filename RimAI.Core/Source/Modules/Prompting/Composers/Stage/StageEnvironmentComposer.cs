@@ -9,6 +9,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 {
 	internal sealed class StageEnvironmentComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public StageEnvironmentComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.Stage;
 		public int Order => 20;
 		public string Id => "stage_env";
@@ -18,7 +25,6 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 			var lines = new List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
 				int centerPawnId = 0;
 				var list = ctx?.Request?.ParticipantIds ?? Array.Empty<string>();
 				foreach (var id in list)
@@ -28,17 +34,17 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 				}
 				if (centerPawnId <= 0) { return new ComposerOutput { SystemLines = Array.Empty<string>(), ContextBlocks = Array.Empty<ContextBlock>() }; }
 
-				var weatherTask = world.GetWeatherStatusAsync(centerPawnId, ct);
-				var beautyTask = world.GetPawnBeautyAverageAsync(centerPawnId, 3, ct);
-				var terrainTask = world.GetPawnTerrainCountsAsync(centerPawnId, 3, ct);
-				var colonyTask = world.GetColonySnapshotAsync(centerPawnId, ct);
+				var weatherTask = _world.GetWeatherStatusAsync(centerPawnId, ct);
+				var beautyTask = _world.GetPawnBeautyAverageAsync(centerPawnId, 3, ct);
+				var terrainTask = _world.GetPawnTerrainCountsAsync(centerPawnId, 3, ct);
+				var colonyTask = _world.GetColonySnapshotAsync(centerPawnId, ct);
 				await Task.WhenAll(weatherTask, beautyTask, terrainTask, colonyTask).ConfigureAwait(false);
 
-				var weather = weatherTask.Result;
-				var beauty = beautyTask.Result;
-				var terr = terrainTask.Result ?? Array.Empty<RimAI.Core.Source.Modules.World.TerrainCountItem>();
+				var weather = await weatherTask.ConfigureAwait(false);
+				var beauty = await beautyTask.ConfigureAwait(false);
+				var terr = await terrainTask.ConfigureAwait(false) ?? Array.Empty<RimAI.Core.Source.Modules.World.TerrainCountItem>();
 				var topTerr = string.Join("/", terr.OrderByDescending(x => x.Count).Take(2).Select(x => x.Terrain));
-				var colony = colonyTask.Result;
+				var colony = await colonyTask.ConfigureAwait(false);
 
 				var args = new Dictionary<string, string>
 				{

@@ -14,6 +14,7 @@ using RimAI.Core.Source.Modules.World;
 using RimAI.Core.Source.Modules.Prompting.Models;
 using RimAI.Core.Source.Modules.History.Relations;
 using RimAI.Core.Source.Infrastructure.Localization;
+using RimAI.Core.Source.Modules.Server;
 using RimAI.Core.Source.Modules.Prompting.Composers.Adapters;
 
 namespace RimAI.Core.Source.Modules.Prompting
@@ -29,6 +30,8 @@ namespace RimAI.Core.Source.Modules.Prompting
 		private readonly List<IPromptComposer> _composers;
         private readonly IRelationsService _relations;
         private readonly ILocalizationService _loc;
+        private readonly IServerService _server;
+        private readonly IServerPromptPresetManager _serverPromptPresetManager;
 
 		public PromptService(
 			IConfigurationService cfg,
@@ -37,7 +40,9 @@ namespace RimAI.Core.Source.Modules.Prompting
 			IHistoryService history,
 			IRecapService recap,
             IRelationsService relations,
-            ILocalizationService localization
+            ILocalizationService localization,
+            IServerService server,
+            IServerPromptPresetManager serverPromptPresetManager
 		)
 		{
 			_cfgPublic = cfg;
@@ -48,24 +53,26 @@ namespace RimAI.Core.Source.Modules.Prompting
 			_recap = recap;
             _relations = relations;
             _loc = localization;
+            _server = server;
+            _serverPromptPresetManager = serverPromptPresetManager;
 			_composers = new List<IPromptComposer>();
 			// 内置 ChatUI 作曲器（最小集），可后续按配置裁剪与扩展
-			_composers.Add(new Composers.ChatUI.SystemBaseComposer());
+			_composers.Add(new Composers.ChatUI.SystemBaseComposer(_loc));
 			// 新增：输出语言要求（紧随系统基底之后）
 			_composers.Add(new Composers.ChatUI.OutputLanguageRequirementComposer());
 			_composers.Add(new Composers.ChatUI.CommandSummaryTaskComposer());
-            _composers.Add(new Composers.ChatUI.PlayerTitleComposer());
+            _composers.Add(new Composers.ChatUI.PlayerTitleComposer(_loc));
             _composers.Add(new Composers.ChatUI.PawnIdentityComposer());
             _composers.Add(new Composers.ChatUI.PawnBackstoryComposer());
             _composers.Add(new Composers.ChatUI.PawnBeliefComposer());
             _composers.Add(new Composers.ChatUI.PawnTraitsComposer());
             _composers.Add(new Composers.ChatUI.PawnSkillsComposer());
-            _composers.Add(new Composers.ChatUI.WeatherComposer());
-            _composers.Add(new Composers.ChatUI.CurrentJobComposer());
-            _composers.Add(new Composers.ChatUI.ApparelComposer());
-            _composers.Add(new Composers.ChatUI.NeedsComposer());
-            _composers.Add(new Composers.ChatUI.NeedStatesComposer());
-            _composers.Add(new Composers.ChatUI.ColonyStatusComposer());
+            _composers.Add(new Composers.ChatUI.WeatherComposer(_world));
+            _composers.Add(new Composers.ChatUI.CurrentJobComposer(_world));
+            _composers.Add(new Composers.ChatUI.ApparelComposer(_world));
+            _composers.Add(new Composers.ChatUI.NeedsComposer(_world));
+            _composers.Add(new Composers.ChatUI.NeedStatesComposer(_world));
+            _composers.Add(new Composers.ChatUI.ColonyStatusComposer(_world));
             _composers.Add(new Composers.ChatUI.HealthAverageComposer());
             _composers.Add(new Composers.ChatUI.HediffComposer());
             _composers.Add(new Composers.ChatUI.PersonaJobComposer());
@@ -76,71 +83,71 @@ namespace RimAI.Core.Source.Modules.Prompting
             _composers.Add(new Composers.ChatUI.HistoryRecapComposer());
             _composers.Add(new Composers.ChatUI.RelatedConversationsComposer(_relations, _history));
             _composers.Add(new Composers.ChatUI.PawnSocialHistoryComposer());
-            _composers.Add(new Composers.Common.GameLogComposer(PromptScope.ChatUI, 30));
-            _composers.Add(new Composers.ChatUI.EnvBeautyComposer());
-            _composers.Add(new Composers.ChatUI.EnvTerrainComposer());
+            _composers.Add(new Composers.Common.GameLogComposer(PromptScope.ChatUI, 30, _world));
+            _composers.Add(new Composers.ChatUI.EnvBeautyComposer(_world));
+            _composers.Add(new Composers.ChatUI.EnvTerrainComposer(_world));
             // P13: 将 Server 状态合入（可开关）
-            try { _composers.Add(new Composers.ChatUI.ServerStatusComposer(RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.Server.IServerService>())); } catch { }
+            try { _composers.Add(new Composers.ChatUI.ServerStatusComposer(_server)); } catch { }
             _composers.Add(new Composers.ChatUI.UserPrefixComposer());
 
             // Stage Scope：群聊（环境 + 参与者摘要）
-            _composers.Add(new Composers.Stage.StageEnvironmentComposer());
-            _composers.Add(new Composers.Stage.StageParticipantsComposer());
+            _composers.Add(new Composers.Stage.StageEnvironmentComposer(_world));
+            _composers.Add(new Composers.Stage.StageParticipantsComposer(_world, _persona));
 			// 让“输出语言要求”在群聊(Stage)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.Stage, idOverride: "stage_output_language_requirement", orderOverride: 1));
 
             // ServerStage Scope：服务器群聊（服务器事实 + 合约约束）
-            _composers.Add(new Composers.ServerStage.ServerStageServerFactsComposer());
+            _composers.Add(new Composers.ServerStage.ServerStageServerFactsComposer(_server));
             _composers.Add(new Composers.ServerStage.ServerStageContractComposer());
             // 复用 ChatUI 的 ColonyStatus 到 ServerStage（用 Scope 适配器包一层）
-            _composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.ColonyStatusComposer(), PromptScope.ServerStage, idOverride: "server_colony_status", orderOverride: 60));
+            _composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.ColonyStatusComposer(_world), PromptScope.ServerStage, idOverride: "server_colony_status", orderOverride: 60));
 			// 让“输出语言要求”在服务器群聊(ServerStage)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.ServerStage, idOverride: "serverstage_output_language_requirement", orderOverride: 1));
 
 			// New: Server scopes (Chat / Command / Inspection)
-			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerChat));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerChat));
-			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerChat));
+			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerChat, _loc, _world, _server));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerChat, _loc, _server, _serverPromptPresetManager));
+			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerChat, _loc, _world, _serverPromptPresetManager));
 			// 让“输出语言要求”在服务器聊天(ServerChat)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.ServerChat, idOverride: "server_output_language_requirement", orderOverride: 1));
 			// 让 ServerChat 也能看到最近前情提要（作用域适配）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.HistoryRecapComposer(), PromptScope.ServerChat, idOverride: "server_history_recap", orderOverride: 90));
 
-			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerCommand));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerCommand));
-			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerCommand));
+			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerCommand, _loc, _world, _server));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerCommand, _loc, _server, _serverPromptPresetManager));
+			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerCommand, _loc, _world, _serverPromptPresetManager));
 			_composers.Add(new Composers.Server.ServerCommandSummaryTaskComposer());
 			// 让“输出语言要求”在服务器命令(ServerCommand)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.ServerCommand, idOverride: "servercmd_output_language_requirement", orderOverride: 1));
 			// 让 ServerCommand 也能看到最近前情提要（作用域适配）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.HistoryRecapComposer(), PromptScope.ServerCommand, idOverride: "servercmd_history_recap", orderOverride: 90));
 
-			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerInspection));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerInspection));
-			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerInspection));
+			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerInspection, _loc, _world, _server));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerInspection, _loc, _server, _serverPromptPresetManager));
+			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerInspection, _loc, _world, _serverPromptPresetManager));
 			// Ensure system base appears first for inspection
-			_composers.Add(new Composers.Server.ServerInspectionBaseComposer());
+			_composers.Add(new Composers.Server.ServerInspectionBaseComposer(_loc));
 			// 让“输出语言要求”在巡检(ServerInspection)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.ServerInspection, idOverride: "serverinspect_output_language_requirement", orderOverride: 1));
-			_composers.Add(new Composers.Server.ServerInspectionSystemComposer());
+			_composers.Add(new Composers.Server.ServerInspectionSystemComposer(_loc));
 			// Append important task suffix at the end of system
-			_composers.Add(new Composers.Server.ServerInspectionTaskSuffixComposer());
+			_composers.Add(new Composers.Server.ServerInspectionTaskSuffixComposer(_loc));
 			// Provide user payload for inspection
-			_composers.Add(new Composers.Server.ServerInspectionUserComposer());
+			_composers.Add(new Composers.Server.ServerInspectionUserComposer(_loc));
 
             // PersonaBiography Scope：仅系统提示 + 单段User（去除世界信息，不引入日志）
             var scopeBio = PromptScope.PersonaBiography;
             _composers.Add(new Composers.Persona.PersonaBiographySystemComposer());
 			// 个人传记作用域：追加输出语言要求
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), scopeBio, idOverride: "bio_output_language_requirement", orderOverride: 1));
-            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeBio));
+            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeBio, _relations, _history, _world));
 
             // PersonaIdeology Scope：仅系统提示 + 单段User（去除世界信息，不引入日志）
             var scopeIdeo = PromptScope.PersonaIdeology;
             _composers.Add(new Composers.Persona.PersonaIdeologySystemComposer());
 			// 世界观作用域：追加输出语言要求
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), scopeIdeo, idOverride: "ideo_output_language_requirement", orderOverride: 1));
-            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeIdeo));
+            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeIdeo, _relations, _history, _world));
 		}
 
 		public async Task<PromptBuildResult> BuildAsync(PromptBuildRequest request, CancellationToken ct = default)
@@ -158,23 +165,31 @@ namespace RimAI.Core.Source.Modules.Prompting
 			var pawnPromptTask = request.PawnLoadId.HasValue ? _world.GetPawnPromptSnapshotAsync(request.PawnLoadId.Value, ct) : Task.FromResult<RimAI.Core.Source.Modules.World.PawnPromptSnapshot>(null);
 			var pawnHealthTask = request.PawnLoadId.HasValue ? _world.GetPawnHealthSnapshotAsync(request.PawnLoadId.Value, ct) : Task.FromResult<RimAI.Core.Source.Modules.World.PawnHealthSnapshot>(null);
 			var pawnSocialTask = request.PawnLoadId.HasValue ? _world.GetPawnSocialSnapshotAsync(request.PawnLoadId.Value, GetTopRelations(), GetRecentEvents(), ct) : Task.FromResult<RimAI.Core.Source.Modules.World.PawnSocialSnapshot>(null);
-			var recapsTask = string.IsNullOrEmpty(request.ConvKey) ? Task.FromResult((IReadOnlyList<RecapItem>)Array.Empty<RecapItem>()) : Task.Run(() => (IReadOnlyList<RecapItem>)_recap.GetRecaps(request.ConvKey), ct);
+			var recapsTask = string.IsNullOrEmpty(request.ConvKey)
+				? Task.FromResult((IReadOnlyList<RecapItem>)Array.Empty<RecapItem>())
+				: Task.FromResult((IReadOnlyList<RecapItem>)_recap.GetRecaps(request.ConvKey));
 			var threadTask = string.IsNullOrEmpty(request.ConvKey) ? Task.FromResult((IReadOnlyList<HistoryEntry>)Array.Empty<HistoryEntry>()) : _history.GetAllEntriesAsync(request.ConvKey, ct);
 			var personaSnap = entityId == null ? null : _persona.Get(entityId);
 
 			await Task.WhenAll(pawnPromptTask, pawnSocialTask, pawnHealthTask, recapsTask, threadTask).ConfigureAwait(false);
+
+			var pawnPrompt = await pawnPromptTask.ConfigureAwait(false);
+			var pawnSocial = await pawnSocialTask.ConfigureAwait(false);
+			var pawnHealth = await pawnHealthTask.ConfigureAwait(false);
+			var recaps = await recapsTask.ConfigureAwait(false);
+			var recentThread = await threadTask.ConfigureAwait(false);
 
 			var ctx = new PromptBuildContext
 			{
 				Request = request,
 				Locale = locale,
 				EntityId = entityId,
-				PawnPrompt = pawnPromptTask.Result,
-				PawnSocial = pawnSocialTask.Result,
+				PawnPrompt = pawnPrompt,
+				PawnSocial = pawnSocial,
 				Persona = personaSnap,
-				PawnHealth = pawnHealthTask.Result,
-				Recaps = recapsTask.Result,
-				RecentThread = threadTask.Result,
+				PawnHealth = pawnHealth,
+				Recaps = recaps,
+				RecentThread = recentThread,
 				EnvMatrix = null,
 				PlayerTitle = (_cfg?.GetPlayerTitleOrDefault())
 					?? (_loc?.Get(locale, "ui.chat.player_title.value", _loc?.Get("en", "ui.chat.player_title.value", "governor"))
@@ -270,7 +285,7 @@ namespace RimAI.Core.Source.Modules.Prompting
 					var provider = _composers.OfType<IProvidesUserPayload>().FirstOrDefault(p => p.Scope == request.Scope);
 					if (provider != null)
 					{
-						userInput = provider.BuildUserPayloadAsync(ctx, ct).GetAwaiter().GetResult() ?? string.Empty;
+						userInput = await provider.BuildUserPayloadAsync(ctx, ct).ConfigureAwait(false) ?? string.Empty;
 					}
 				}
 				catch { userInput = string.Empty; }

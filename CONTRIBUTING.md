@@ -1,141 +1,86 @@
-# Contributing to RimWorld AI Core
+# Contributing to RimAI Core
 
-We love your input! We want to make contributing to RimWorld AI Core as easy and transparent as possible, whether it's:
+This repository is buildable, but it is not a clean-slate project. Please contribute with the assumption that some code and documentation are mid-migration from older V4 material to the current V5-oriented structure.
 
-- Reporting a bug
-- Discussing the current state of the code
-- Submitting a fix
-- Proposing new features
-- Becoming a maintainer
+## Before You Change Anything
 
-## We Develop with Github
+- Read `README.md`.
+- Read `docs/README.md`.
+- Read `docs/ARCHITECTURE_V5.md` if your change affects architecture, prompting, orchestration, persistence, or stage flows.
+- Check whether the file you are editing lives in active code or archived docs.
 
-We use github to host code, to track issues and feature requests, as well as accept pull requests.
+## Ground Rules
 
-## We Use [Github Flow](https://guides.github.com/introduction/flow/index.html)
+- Prefer small, reviewable pull requests.
+- Do not treat `docs/old/` as the current spec.
+- Keep README-style docs factual. Avoid roadmap claims unless they match the code.
+- If you change behavior, update the relevant docs in the same PR.
+- If you add a new system boundary, document the ownership and allowed dependencies.
 
-Pull requests are the best way to propose changes to the codebase. We actively welcome your pull requests:
+## Setup
 
-1. Fork the repo and create your branch from `main`.
-2. If you've added code that should be tested, add tests.
-3. If you've changed APIs, update the documentation.
-4. Ensure the test suite passes.
-5. Make sure your code lints.
-6. Issue that pull request!
+Prerequisites:
 
-## Any contributions you make will be under the MIT Software License
+- Visual Studio 2019+ or a compatible `dotnet` SDK environment
+- .NET Framework `4.7.2`
+- RimWorld `1.6`
+- the sibling repository `..\Rimworld_AI_Framework`
 
-In short, when you submit code changes, your submissions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
+Build:
 
-## Report bugs using Github's [issue tracker](https://github.com/oidahdsah0/Rimworld_AI_Core/issues)
+```powershell
+dotnet build .\Rimworld_AI_Core.sln -v minimal
+```
 
-We use GitHub issues to track public bugs. Report a bug by [opening a new issue](https://github.com/oidahdsah0/Rimworld_AI_Core/issues/new).
+Notes:
 
-## Write bug reports with detail, background, and sample code
+- The project file includes a post-build deployment target.
+- Verify the deployment path logic in `RimAI.Core/RimAI.Core.csproj` before building on a new machine.
 
-**Great Bug Reports** tend to have:
+## Code Expectations
 
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
+- Follow the existing module boundaries unless your PR is explicitly a refactor.
+- Avoid adding new service locator usage through `RimAICoreMod.Container.Resolve(...)` in domain code.
+- Prefer `async`/`await` over `.Result`, `.Wait()`, `ContinueWith`, or sync-over-async wrappers.
+- Keep RimWorld/Verse access behind the intended world or persistence boundaries.
+- Keep file IO behind persistence abstractions where that is already the intended rule.
 
-## Development Setup
+## Documentation Expectations
 
-### Prerequisites
+- `README.md` explains the repository.
+- `docs/ARCHITECTURE_V5.md` explains the target/current architecture.
+- `docs/steam/` contains public-facing Steam copy.
+- `docs/old/` is archive material and should not be casually updated.
 
-- Visual Studio 2019 or later (or VS Code with C# extension)
-- .NET Framework 4.7.2 SDK
-- RimWorld 1.6+ (for testing)
-- RimAI Framework (dependency)
+If you are fixing stale docs, prefer removing outdated certainty over inventing a fresh story.
 
-### Setting Up Development Environment
+## Pull Requests
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/oidahdsah0/Rimworld_AI_Core.git
-   cd Rimworld_AI_Core
-   ```
+A good PR should include:
 
-2. Ensure you have the RimAI Framework project available (either as a submodule or adjacent directory)
+- a short description of the change
+- the reason for the change
+- any affected gameplay or UI behavior
+- doc updates if behavior or architecture changed
+- build/test notes
 
-3. Open `Rimworld_AI_Core.sln` in Visual Studio
+If you could not run RimWorld validation, say so explicitly.
 
-4. Build the solution to restore dependencies
+## Bug Reports
 
-5. Configure your RimWorld installation path in the project properties for testing
+Useful bug reports include:
 
-### Code Style
+- exact build or game version
+- steps to reproduce
+- expected behavior
+- actual behavior
+- logs, screenshots, or save context when relevant
 
-- Follow C# coding conventions
-- Use meaningful variable and method names
-- Add XML documentation comments for public APIs
-- Keep methods focused and concise
-- Use regions to organize code logically
+## Contributors
 
-### Testing
-
-- Test your changes in RimWorld before submitting
-- Ensure compatibility with the latest RimAI Framework
-- Test with different LLM providers if possible
-- Check for memory leaks and performance issues
-
-### Submitting Changes
-
-1. Create a feature branch from `main`
-2. Make your changes
-3. Test thoroughly
-4. Update documentation if needed
-5. Submit a pull request with:
-   - Clear description of what was changed
-   - Why the change was necessary
-   - Any breaking changes
-   - Screenshots/videos if UI changes
-
-## Code of Conduct
-
-### Our Pledge
-
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, religion, or sexual identity
-and orientation.
-
-### Our Standards
-
-Examples of behavior that contributes to a positive environment include:
-
-- Using welcoming and inclusive language
-- Being respectful of differing viewpoints and experiences
-- Gracefully accepting constructive criticism
-- Focusing on what is best for the community
-- Showing empathy towards other community members
-
-Examples of unacceptable behavior include:
-
-- The use of sexualized language or imagery, and sexual attention or advances of any kind
-- Trolling, insulting or derogatory comments, and personal or political attacks
-- Public or private harassment
-- Publishing others' private information without explicit permission
-- Other conduct which could reasonably be considered inappropriate in a professional setting
-
-### Enforcement
-
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-[GitHub Issues](https://github.com/oidahdsah0/Rimworld_AI_Core/issues).
-
-All complaints will be reviewed and investigated promptly and fairly.
+- [@oidahdsah0](https://github.com/oidahdsah0) - project creator and maintainer
+- [@erhan1209](https://github.com/erhan1209) - contributor
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under its MIT License.
-
-## References
-
-This document was adapted from the open-source contribution guidelines for [Facebook's Draft](https://github.com/facebook/draft-js/blob/a9316a723f9e918afde44dea68b5f9f39b7d9b00/CONTRIBUTING.md).
+By contributing, you agree that your contributions are licensed under the MIT License.

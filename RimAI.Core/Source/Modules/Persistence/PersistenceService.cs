@@ -185,42 +185,6 @@ namespace RimAI.Core.Source.Modules.Persistence
             catch (Exception ex) { stats.Details.Add(new NodeStat { Node = "RimAI_PersonalBeliefsV1", Ok = false, Error = ex.Message }); }
             try { _nodes.OfType<StageRecapNode>().FirstOrDefault()?.Load(result, stats.Details); }
             catch (Exception ex) { stats.Details.Add(new NodeStat { Node = "RimAI_StageRecapV1", Ok = false, Error = ex.Message }); }
-            try
-            {
-                var nodeSw = System.Diagnostics.Stopwatch.StartNew();
-                Scribe.EnterNode("RimAI_ConvKeyIndexV2");
-                int schemaVersion = 2;
-                Scribe_Values.Look(ref schemaVersion, "schemaVersion", 2);
-                var idx = result.History.ConvKeyIndex;
-                Scribe_Dict.Look(ref idx, "items");
-                idx ??= new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>>();
-                result.History.ConvKeyIndex = idx;
-                Scribe.ExitNode();
-                nodeSw.Stop();
-                stats.Details.Add(new NodeStat { Node = "RimAI_ConvKeyIndexV2", Ok = true, Entries = idx?.Count ?? 0, BytesApprox = 0, ElapsedMs = nodeSw.ElapsedMilliseconds });
-            }
-            catch (Exception ex)
-            {
-                stats.Details.Add(new NodeStat { Node = "RimAI_ConvKeyIndexV2", Ok = false, Error = ex.Message });
-            }
-            try
-            {
-                var nodeSw = System.Diagnostics.Stopwatch.StartNew();
-                Scribe.EnterNode("RimAI_ParticipantIndexV2");
-                int schemaVersion = 2;
-                Scribe_Values.Look(ref schemaVersion, "schemaVersion", 2);
-                var idx2 = result.History.ParticipantIndex;
-                Scribe_Dict.Look(ref idx2, "items");
-                idx2 ??= new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>>();
-                result.History.ParticipantIndex = idx2;
-                Scribe.ExitNode();
-                nodeSw.Stop();
-                stats.Details.Add(new NodeStat { Node = "RimAI_ParticipantIndexV2", Ok = true, Entries = idx2?.Count ?? 0, BytesApprox = 0, ElapsedMs = nodeSw.ElapsedMilliseconds });
-            }
-            catch (Exception ex)
-            {
-                stats.Details.Add(new NodeStat { Node = "RimAI_ParticipantIndexV2", Ok = false, Error = ex.Message });
-            }
             // Recap
             try
             {

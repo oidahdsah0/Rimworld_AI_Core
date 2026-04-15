@@ -15,6 +15,7 @@ using RimAI.Core.Source.Modules.Prompting.Models;
 using RimAI.Core.Source.Modules.History.Relations;
 using RimAI.Core.Source.Infrastructure.Localization;
 using RimAI.Core.Source.Modules.Prompting.Composers.Adapters;
+using RimAI.Core.Source.Modules.Server;
 
 namespace RimAI.Core.Source.Modules.Prompting
 {
@@ -26,9 +27,11 @@ namespace RimAI.Core.Source.Modules.Prompting
 		private readonly IPersonaService _persona;
 		private readonly IHistoryService _history;
 		private readonly IRecapService _recap;
-		private readonly List<IPromptComposer> _composers;
+        private readonly List<IPromptComposer> _composers;
         private readonly IRelationsService _relations;
         private readonly ILocalizationService _loc;
+        private readonly IServerService _server;
+        private readonly IServerPromptPresetManager _serverPresetManager;
 
 		public PromptService(
 			IConfigurationService cfg,
@@ -37,7 +40,9 @@ namespace RimAI.Core.Source.Modules.Prompting
 			IHistoryService history,
 			IRecapService recap,
             IRelationsService relations,
-            ILocalizationService localization
+            ILocalizationService localization,
+            IServerService server,
+            IServerPromptPresetManager serverPromptPresetManager
 		)
 		{
 			_cfgPublic = cfg;
@@ -48,6 +53,8 @@ namespace RimAI.Core.Source.Modules.Prompting
 			_recap = recap;
             _relations = relations;
             _loc = localization;
+            _server = server;
+            _serverPresetManager = serverPromptPresetManager;
 			_composers = new List<IPromptComposer>();
 			// 内置 ChatUI 作曲器（最小集），可后续按配置裁剪与扩展
 			_composers.Add(new Composers.ChatUI.SystemBaseComposer());
@@ -80,11 +87,11 @@ namespace RimAI.Core.Source.Modules.Prompting
             _composers.Add(new Composers.ChatUI.EnvBeautyComposer());
             _composers.Add(new Composers.ChatUI.EnvTerrainComposer());
             // P13: 将 Server 状态合入（可开关）
-            try { _composers.Add(new Composers.ChatUI.ServerStatusComposer(RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.Server.IServerService>())); } catch { }
+            _composers.Add(new Composers.ChatUI.ServerStatusComposer(_server));
             _composers.Add(new Composers.ChatUI.UserPrefixComposer());
 
             // Stage Scope：群聊（环境 + 参与者摘要）
-            _composers.Add(new Composers.Stage.StageEnvironmentComposer());
+            _composers.Add(new Composers.Stage.StageEnvironmentComposer(_world));
             _composers.Add(new Composers.Stage.StageParticipantsComposer());
 			// 让“输出语言要求”在群聊(Stage)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.Stage, idOverride: "stage_output_language_requirement", orderOverride: 1));
@@ -99,7 +106,7 @@ namespace RimAI.Core.Source.Modules.Prompting
 
 			// New: Server scopes (Chat / Command / Inspection)
 			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerChat));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerChat));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerChat, _loc, _server, _serverPresetManager));
 			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerChat));
 			// 让“输出语言要求”在服务器聊天(ServerChat)中也生效（靠前显示）
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), PromptScope.ServerChat, idOverride: "server_output_language_requirement", orderOverride: 1));
@@ -107,7 +114,7 @@ namespace RimAI.Core.Source.Modules.Prompting
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.HistoryRecapComposer(), PromptScope.ServerChat, idOverride: "server_history_recap", orderOverride: 90));
 
 			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerCommand));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerCommand));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerCommand, _loc, _server, _serverPresetManager));
 			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerCommand));
 			_composers.Add(new Composers.Server.ServerCommandSummaryTaskComposer());
 			// 让“输出语言要求”在服务器命令(ServerCommand)中也生效（靠前显示）
@@ -116,7 +123,7 @@ namespace RimAI.Core.Source.Modules.Prompting
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.HistoryRecapComposer(), PromptScope.ServerCommand, idOverride: "servercmd_history_recap", orderOverride: 90));
 
 			_composers.Add(new Composers.Server.ServerIdentityComposer(PromptScope.ServerInspection));
-			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerInspection));
+			_composers.Add(new Composers.Server.ServerPersonaComposer(PromptScope.ServerInspection, _loc, _server, _serverPresetManager));
 			_composers.Add(new Composers.Server.ServerTemperatureComposer(PromptScope.ServerInspection));
 			// Ensure system base appears first for inspection
 			_composers.Add(new Composers.Server.ServerInspectionBaseComposer());

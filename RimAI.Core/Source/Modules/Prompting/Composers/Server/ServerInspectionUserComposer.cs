@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using RimAI.Core.Source.Boot;
+using RimAI.Core.Source.Infrastructure.Localization;
 using RimAI.Core.Source.Modules.Prompting.Models;
 
 namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
@@ -9,6 +9,8 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
     // Supplies the user payload for inspection scope using localization
     internal sealed class ServerInspectionUserComposer : IPromptComposer, IProvidesUserPayload
     {
+        private readonly ILocalizationService _loc;
+        public ServerInspectionUserComposer(ILocalizationService loc) { _loc = loc; }
         public PromptScope Scope => PromptScope.ServerInspection;
         public int Order => 1500; // order irrelevant for user payload
         public string Id => "server_inspection_user";
@@ -37,8 +39,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
         {
             try
             {
-                var loc = RimAICoreMod.Container.Resolve<RimAI.Core.Source.Infrastructure.Localization.ILocalizationService>();
-                var locale = ctx?.Locale ?? (loc?.GetDefaultLocale() ?? "en");
+                var locale = ctx?.Locale ?? (_loc?.GetDefaultLocale() ?? "en");
                 // Derive app/tool name from last external block title if available, else fallback
                 string app = null;
                 try
@@ -54,7 +55,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Server
                 catch { }
                 if (string.IsNullOrWhiteSpace(app)) app = "工具";
                 // Build user prompt; include a concise mention that the raw JSON is attached below
-                var user = loc?.Format(locale, "ui.server.inspection.user", new Dictionary<string,string>{{"app", app},{"result","JSON"}}, "You invoked {app}; its JSON will follow below. Please write an in-character inspection record. The result is: {result}")
+                var user = _loc?.Format(locale, "ui.server.inspection.user", new Dictionary<string,string>{{"app", app},{"result","JSON"}}, "You invoked {app}; its JSON will follow below. Please write an in-character inspection record. The result is: {result}")
                            ?? $"You invoked {app}; its JSON will follow below. Please write an in-character inspection record. The result is: JSON";
                 return Task.FromResult(user);
             }

@@ -7,6 +7,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class WeatherComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public WeatherComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 80;
 		public string Id => "weather";
@@ -16,8 +23,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var lines = new System.Collections.Generic.List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var s = await world.GetWeatherStatusAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
+				var s = await _world.GetWeatherStatusAsync(ctx?.Request?.PawnLoadId ?? 0, ct).ConfigureAwait(false);
 				if (s != null)
 				{
 					var title = ctx?.L?.Invoke("prompt.section.weather", "[Weather]") ?? "[Weather]";

@@ -7,6 +7,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class EnvBeautyComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public EnvBeautyComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 94;
 		public string Id => "env_beauty";
@@ -18,8 +25,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			{
 				if (ctx?.Request?.PawnLoadId != null)
 				{
-					var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-					var avg = await world.GetPawnBeautyAverageAsync(ctx.Request.PawnLoadId.Value, 9, ct).ConfigureAwait(false);
+					var avg = await _world.GetPawnBeautyAverageAsync(ctx.Request.PawnLoadId.Value, 9, ct).ConfigureAwait(false);
 					var title = ctx?.L?.Invoke("prompt.section.env_beauty", "[Env-Beauty Nearby]") ?? "[Env-Beauty Nearby]";
 					lines.Add(title + " " + avg.ToString("F1"));
 				}

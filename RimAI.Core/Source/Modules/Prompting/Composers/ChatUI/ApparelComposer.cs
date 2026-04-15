@@ -8,6 +8,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class ApparelComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public ApparelComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 82;
 		public string Id => "apparel";
@@ -17,8 +24,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var lines = new List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var list = await world.GetApparelAsync(ctx?.Request?.PawnLoadId ?? 0, 6, ct).ConfigureAwait(false);
+				var list = await _world.GetApparelAsync(ctx?.Request?.PawnLoadId ?? 0, 6, ct).ConfigureAwait(false);
 				if (list != null && list.Count > 0)
 				{
 					var title = ctx?.L?.Invoke("prompt.section.apparel", "[Apparel]") ?? "[Apparel]";

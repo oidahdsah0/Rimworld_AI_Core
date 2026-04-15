@@ -8,6 +8,13 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 {
 	internal sealed class NeedStatesComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+
+		public NeedStatesComposer(RimAI.Core.Source.Modules.World.IWorldDataService world)
+		{
+			_world = world;
+		}
+
 		public PromptScope Scope => PromptScope.ChatUI;
 		public int Order => 84;
 		public string Id => "need_states";
@@ -17,8 +24,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.ChatUI
 			var lines = new System.Collections.Generic.List<string>();
 			try
 			{
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var list = await world.GetMoodThoughtOffsetsAsync(ctx?.Request?.PawnLoadId ?? 0, 10, ct).ConfigureAwait(false);
+				var list = await _world.GetMoodThoughtOffsetsAsync(ctx?.Request?.PawnLoadId ?? 0, 10, ct).ConfigureAwait(false);
 				if (list != null && list.Count > 0)
 				{
 					var title = ctx?.L?.Invoke("prompt.section.need_states", "[Need States]") ?? "[Need States]";

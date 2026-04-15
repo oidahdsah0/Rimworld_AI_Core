@@ -9,6 +9,17 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 {
 	internal sealed class StageParticipantsComposer : IPromptComposer
 	{
+		private readonly RimAI.Core.Source.Modules.World.IWorldDataService _world;
+		private readonly RimAI.Core.Source.Modules.Persona.IPersonaService _personaSvc;
+
+		public StageParticipantsComposer(
+			RimAI.Core.Source.Modules.World.IWorldDataService world,
+			RimAI.Core.Source.Modules.Persona.IPersonaService personaSvc)
+		{
+			_world = world;
+			_personaSvc = personaSvc;
+		}
+
 		public PromptScope Scope => PromptScope.Stage;
 		public int Order => 40;
 		public string Id => "stage_participants";
@@ -22,21 +33,11 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 				if (participants.Count == 0) return new ComposerOutput { SystemLines = Array.Empty<string>(), ContextBlocks = Array.Empty<ContextBlock>() };
 
 				// 针对每个参与者获取快照与补充信息（并发）
-				var world = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.World.IWorldDataService>();
-				var personaSvc = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<RimAI.Core.Source.Modules.Persona.IPersonaService>();
 				var tasks = new List<Task<(int id, RimAI.Core.Source.Modules.World.PawnPromptSnapshot prompt, RimAI.Core.Source.Modules.World.NeedsSnapshot needs, RimAI.Core.Source.Modules.World.PawnHealthSnapshot health, string job)>>();
 				foreach (var id in participants)
 				{
 					if (!int.TryParse(id.Substring(5), out var pid)) continue;
-					var t = Task.Run(async () =>
-					{
-						var prompt = await world.GetPawnPromptSnapshotAsync(pid, ct).ConfigureAwait(false);
-						var needs = await world.GetNeedsAsync(pid, ct).ConfigureAwait(false);
-						var health = await world.GetPawnHealthSnapshotAsync(pid, ct).ConfigureAwait(false);
-						var job = await world.GetCurrentJobLabelAsync(pid, ct).ConfigureAwait(false);
-						return (pid, prompt, needs, health, job);
-					}, ct);
-					tasks.Add(t);
+					tasks.Add(LoadParticipantAsync(pid, ct));
 				}
 				var results = await Task.WhenAll(tasks).ConfigureAwait(false);
 
@@ -70,7 +71,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 					try
 					{
 						var entityId = $"pawn:{r.id}";
-						var persona = personaSvc?.Get(entityId);
+						var persona = _personaSvc?.Get(entityId);
 						if (persona?.Ideology != null)
 						{
 							var segs = new List<string>();
@@ -88,7 +89,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 					catch { }
 					try
 					{
-						var social = await world.GetPawnSocialSnapshotAsync(r.id, 2, 0, ct).ConfigureAwait(false);
+						var social = await _world.GetPawnSocialSnapshotAsync(r.id, 2, 0, ct).ConfigureAwait(false);
 						if (social?.Relations != null && social.Relations.Count > 0)
 						{
 							socialText = CleanInline(string.Join("/", social.Relations.Take(2).Select(rel => $"{rel.RelationKind}-{rel.OtherName}({rel.Opinion:+#;-#;0})")));
@@ -143,6 +144,23 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Stage
 			var t = s.Replace("\r", " ").Replace("\n", " ");
 			while (t.Contains("  ")) t = t.Replace("  ", " ");
 			return t.Trim();
+		}
+
+		private async Task<(int id, RimAI.Core.Source.Modules.World.PawnPromptSnapshot prompt, RimAI.Core.Source.Modules.World.NeedsSnapshot needs, RimAI.Core.Source.Modules.World.PawnHealthSnapshot health, string job)> LoadParticipantAsync(int pawnId, CancellationToken ct)
+		{
+			var promptTask = _world.GetPawnPromptSnapshotAsync(pawnId, ct);
+			var needsTask = _world.GetNeedsAsync(pawnId, ct);
+			var healthTask = _world.GetPawnHealthSnapshotAsync(pawnId, ct);
+			var jobTask = _world.GetCurrentJobLabelAsync(pawnId, ct);
+
+			await Task.WhenAll(promptTask, needsTask, healthTask, jobTask).ConfigureAwait(false);
+
+			return (
+				pawnId,
+				await promptTask.ConfigureAwait(false),
+				await needsTask.ConfigureAwait(false),
+				await healthTask.ConfigureAwait(false),
+				await jobTask.ConfigureAwait(false));
 		}
 	}
 }

@@ -133,14 +133,14 @@ namespace RimAI.Core.Source.Modules.Prompting
             _composers.Add(new Composers.Persona.PersonaBiographySystemComposer());
 			// 个人传记作用域：追加输出语言要求
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), scopeBio, idOverride: "bio_output_language_requirement", orderOverride: 1));
-            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeBio));
+            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeBio, _relations, _history));
 
             // PersonaIdeology Scope：仅系统提示 + 单段User（去除世界信息，不引入日志）
             var scopeIdeo = PromptScope.PersonaIdeology;
             _composers.Add(new Composers.Persona.PersonaIdeologySystemComposer());
 			// 世界观作用域：追加输出语言要求
 			_composers.Add(new ScopedComposerAdapter(new Composers.ChatUI.OutputLanguageRequirementComposer(), scopeIdeo, idOverride: "ideo_output_language_requirement", orderOverride: 1));
-            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeIdeo));
+            _composers.Add(new Composers.Persona.PersonaUserPayloadComposer(scopeIdeo, _relations, _history));
 		}
 
 		public async Task<PromptBuildResult> BuildAsync(PromptBuildRequest request, CancellationToken ct = default)
@@ -164,17 +164,23 @@ namespace RimAI.Core.Source.Modules.Prompting
 
 			await Task.WhenAll(pawnPromptTask, pawnSocialTask, pawnHealthTask, recapsTask, threadTask).ConfigureAwait(false);
 
+			var pawnPrompt = await pawnPromptTask.ConfigureAwait(false);
+			var pawnSocial = await pawnSocialTask.ConfigureAwait(false);
+			var pawnHealth = await pawnHealthTask.ConfigureAwait(false);
+			var recaps = await recapsTask.ConfigureAwait(false);
+			var recentThread = await threadTask.ConfigureAwait(false);
+
 			var ctx = new PromptBuildContext
 			{
 				Request = request,
 				Locale = locale,
 				EntityId = entityId,
-				PawnPrompt = pawnPromptTask.Result,
-				PawnSocial = pawnSocialTask.Result,
+				PawnPrompt = pawnPrompt,
+				PawnSocial = pawnSocial,
 				Persona = personaSnap,
-				PawnHealth = pawnHealthTask.Result,
-				Recaps = recapsTask.Result,
-				RecentThread = threadTask.Result,
+				PawnHealth = pawnHealth,
+				Recaps = recaps,
+				RecentThread = recentThread,
 				EnvMatrix = null,
 				PlayerTitle = (_cfg?.GetPlayerTitleOrDefault())
 					?? (_loc?.Get(locale, "ui.chat.player_title.value", _loc?.Get("en", "ui.chat.player_title.value", "governor"))
@@ -270,7 +276,7 @@ namespace RimAI.Core.Source.Modules.Prompting
 					var provider = _composers.OfType<IProvidesUserPayload>().FirstOrDefault(p => p.Scope == request.Scope);
 					if (provider != null)
 					{
-						userInput = provider.BuildUserPayloadAsync(ctx, ct).GetAwaiter().GetResult() ?? string.Empty;
+						userInput = await provider.BuildUserPayloadAsync(ctx, ct).ConfigureAwait(false) ?? string.Empty;
 					}
 				}
 				catch { userInput = string.Empty; }

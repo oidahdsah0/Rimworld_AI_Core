@@ -15,11 +15,11 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Persona
 		private readonly PromptScope _scope;
 		private readonly IRelationsService _relations;
 		private readonly IHistoryService _history;
-		public PersonaUserPayloadComposer(PromptScope scope)
+		public PersonaUserPayloadComposer(PromptScope scope, IRelationsService relations, IHistoryService history)
 		{
 			_scope = scope;
-			try { _relations = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<IRelationsService>(); } catch { _relations = null; }
-			try { _history = RimAI.Core.Source.Boot.RimAICoreMod.Container.Resolve<IHistoryService>(); } catch { _history = null; }
+			_relations = relations;
+			_history = history;
 		}
 
 		public PromptScope Scope => _scope;
@@ -34,7 +34,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Persona
 
 		PromptScope IProvidesUserPayload.Scope => _scope;
 
-		public Task<string> BuildUserPayloadAsync(PromptBuildContext ctx, CancellationToken ct)
+		public async Task<string> BuildUserPayloadAsync(PromptBuildContext ctx, CancellationToken ct)
 		{
 			var sb = new StringBuilder();
 
@@ -84,7 +84,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Persona
 			foreach (var c in tmpComposers.OrderBy(c => c.Order))
 			{
 				if (ct.IsCancellationRequested) break;
-				var outp = c.ComposeAsync(ctx, ct).GetAwaiter().GetResult();
+				var outp = await c.ComposeAsync(ctx, ct).ConfigureAwait(false);
 				// 这些 ChatUI composer 都是把可读行放在 SystemLines 中
 				if (outp?.SystemLines != null)
 				{
@@ -123,7 +123,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Persona
 			// 合入与玩家的最近 10 条聊天记录（若存在）
 			try
 			{
-				var recentChat = BuildRecentChatWithPlayerAsync(ctx, maxLines: 10, ct).GetAwaiter().GetResult();
+				var recentChat = await BuildRecentChatWithPlayerAsync(ctx, maxLines: 10, ct).ConfigureAwait(false);
 				if (!string.IsNullOrWhiteSpace(recentChat))
 				{
 					if (sb.Length > 0) sb.AppendLine();
@@ -134,7 +134,7 @@ namespace RimAI.Core.Source.Modules.Prompting.Composers.Persona
 			}
 			catch { }
 
-			return Task.FromResult(sb.ToString());
+			return sb.ToString();
 		}
 
 		private async Task<string> BuildRecentChatWithPlayerAsync(PromptBuildContext ctx, int maxLines, CancellationToken ct)
